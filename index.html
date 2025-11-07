@@ -199,14 +199,14 @@
       ensureAudio();
       const t0 = audioCtx.currentTime + when;
       const t1 = t0 + dur/1000;
-      const releaseTail = 0.35; // 尾音延長（秒）
+      const releaseTail = 0.8; // 尾音延長（秒）- 增加至0.8秒
 
       // Envelope (percussive)
       const eg = audioCtx.createGain();
       eg.gain.setValueAtTime(0.0001, t0);
       eg.gain.exponentialRampToValueAtTime(1.0, t0 + 0.008);
       // 主要音量衰減到較小值，保留尾音
-      eg.gain.exponentialRampToValueAtTime(0.02, t1);
+      eg.gain.exponentialRampToValueAtTime(0.08, t1); // 從0.02提高到0.08，讓尾音更明顯
       // 尾音再緩慢淡出
       eg.gain.exponentialRampToValueAtTime(0.0001, t1 + releaseTail);
 
@@ -217,10 +217,13 @@
       lp.Q.value = 0.8;
       eg.connect(lp).connect(masterGain);
 
+      // 增加更多泛音，使音色更飽滿
       const partials = [
-        { mult: 1.0, gain: 1.0, detune: -4 },
-        { mult: 2.0, gain: 0.28, detune: +3 },
-        { mult: 3.0, gain: 0.16, detune: -1 },
+        { mult: 1.0, gain: 1.0, detune: -4 },      // 基音
+        { mult: 2.0, gain: 0.35, detune: +3 },    // 第二泛音（提高增益）
+        { mult: 3.0, gain: 0.22, detune: -1 },    // 第三泛音（提高增益）
+        { mult: 4.0, gain: 0.12, detune: +2 },    // 第四泛音（新增）
+        { mult: 5.0, gain: 0.08, detune: -2 },    // 第五泛音（新增）
       ];
       partials.forEach(p => {
         const osc = audioCtx.createOscillator();
@@ -514,12 +517,20 @@ if (state.current && state.current.type === 'note') {
         const ansMidi = Number(state.current.answerKey);
         const sol = solfegeTextForMidi(ansMidi);
         solfegeEl.innerHTML = '唱名：<b>'+sol+'</b>';
-        const engName = englishNoteNameForMidi(ansMidi);
-        speakText(engName, () => {
-          // 語音播畢後，稍等再出下一題，避免干擾
-          setTimeout(()=>{ newQuestion(); }, 600);
-        });
         highlightKeys([ansMidi], 900);
+        
+        // 先播放答案音符
+        const answerFreq = midiToFreq(ansMidi);
+        playTone(answerFreq, 1000, state.wave, 15, 0);
+        
+        // 等音符播放完成後再念語音
+        setTimeout(() => {
+          const engName = englishNoteNameForMidi(ansMidi);
+          speakText(engName, () => {
+            // 語音播畢後，稍等再出下一題，避免干擾
+            setTimeout(()=>{ newQuestion(); }, 600);
+          });
+        }, 1000); // 等待音符播放完成（1000ms）
       }, sec * 1000);
     }
     function setQuestion(q){
