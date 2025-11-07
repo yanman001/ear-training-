@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>線上音感訓練 · 專業版</title>
+  <style>
+    :root {
+      --bg:#0f172a; --panel:#111827; --text:#e5e7eb; --muted:#9ca3af; --border:#1f2937;
+      --btn:#1f2937; --btn-hover:#374151; --key-white:#e5e7eb; --key-black:#111827;
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"Microsoft JhengHei","PingFang TC","Heiti TC",sans-serif;background:radial-gradient(1000px 600px at 80% -10%,#1f293766,transparent),radial-gradient(800px 500px at -10% 20%,#14532d66,transparent),var(--bg);color:var(--text)}
+    .container{max-width:1080px;margin:0 auto;padding:24px 16px 84px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+    .title{display:flex;align-items:center;gap:12px}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#16a34a,#22c55e);display:grid;place-items:center;color:#fff;font-weight:800}
+    h1{margin:0;font-size:22px;letter-spacing:.3px}
+    .panel{background:#111827ee;border:1px solid var(--border);border-radius:12px;padding:16px}
+    .grid{display:grid;grid-template-columns:1fr;gap:16px}
+    @media (min-width:1000px){.grid{grid-template-columns:420px 1fr}}
+    .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .grow{flex:1 1 auto}
+    label{color:var(--muted);font-size:13px}
+    select,input[type=range]{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+    .btn{background:var(--btn);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px 14px;cursor:pointer;transition:background .15s,transform .02s}
+    .btn:hover{background:var(--btn-hover)} .btn:active{transform:translateY(1px)}
+    .answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .answer-btn{padding:12px 10px;background:#0b1220;border:1px solid var(--border);border-radius:12px;color:var(--text);cursor:pointer}
+    .score{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:12px;background:#0b1220;border:1px solid var(--border)}
+    .hint{color:var(--muted);font-size:13px}
+
+    /* Piano */
+    .kbd-wrap{margin-top:12px}
+    .piano{position:relative;height:160px;user-select:none}
+    .white-keys{display:flex;height:100%}
+    .white-key{position:relative;flex:1 1 0;background:var(--key-white);border:1px solid #374151;border-bottom-width:6px;border-radius:0 0 6px 6px;margin-right:-1px}
+    .white-key.active{background:#c7f9cc;border-color:#22c55e}
+    .black-key{position:absolute;top:0;height:62%;background:linear-gradient(#222,#000);border:1px solid #000;border-bottom-width:6px;border-radius:0 0 6px 6px;transform:translateX(-50%);z-index:5}
+    .black-key.active{background:#22c55e;border-color:#14532d}
+    .solfege{margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:10px;background:#0b1220;font-size:14px}
+    .solfege b{color:#22c55e}
+    /* Key labels */
+    .key-label{position:absolute;left:50%;transform:translateX(-50%);bottom:6px;font-size:12px;line-height:1.05;font-weight:600;pointer-events:none;user-select:none;text-align:center;white-space:pre}
+    .key-label--white{color:#111827}
+    .key-label--black{color:#e5e7eb;font-size:11px;bottom:4px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title">
+        <div class="logo">♪</div>
+        <div>
+          <h1>線上音感訓練 · 專業版</h1>
+          <div class="hint">單音：先播 3 次組內 C 做基準，再出題；用點鍵作答</div>
+        </div>
+      </div>
+      <button id="playBtn" class="btn">播放題目 (空白)</button>
+    </header>
+
+    <div class="grid">
+      <section class="panel">
+        <div class="row">
+          <div class="grow">
+            <label for="mode">模式</label>
+            <select id="mode">
+              <option value="note">音高辨識（單音）</option>
+              <option value="interval_up">音程辨識（上行）</option>
+              <option value="interval_down">音程辨識（下行）</option>
+              <option value="interval_harm">音程辨識（和聲/同時）</option>
+              <option value="triad">和弦辨識（三和弦）</option>
+              <option value="seventh">和弦辨識（七和弦）</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="grow">
+            <label for="wave">音色</label>
+            <select id="wave">
+              <option value="sine">Sine</option>
+              <option value="triangle">Triangle</option>
+              <option value="square">Square</option>
+              <option value="sawtooth">Sawtooth</option>
+              <option value="piano">Piano（鋼琴-合成）</option>
+            </select>
+          </div>
+          <div style="width:160px">
+            <label for="volume">音量</label>
+            <input id="volume" type="range" min="0" max="1" step="0.01" value="0.25">
+          </div>
+        </div>
+
+        <!-- 單音出題音域限制：白鍵/全部 -->
+        <div class="row">
+          <div class="grow">
+            <label for="noteScope">單音出題內容</label>
+            <select id="noteScope">
+              <option value="all">白鍵 + 黑鍵（全部）</option>
+              <option value="white">只出白鍵（C D E F G A B）</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 單音：自動公布答案計時 -->
+        <div class="row">
+          <div class="grow">
+            <label for="revealAfter">自動公布答案（秒）</label>
+            <select id="revealAfter">
+              <option value="5">5 秒</option>
+              <option value="10">10 秒</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="grow">
+            <label>目前組別（Cn–C(n+1)）</label>
+            <div class="row">
+              <button id="prevGroup" class="btn">◀ 上一組</button>
+              <div id="groupLabel" class="grow" style="text-align:center;font-weight:700">C4–C5</div>
+              <button id="nextGroup" class="btn">下一組 ▶</button>
+            </div>
+            <div class="hint" style="margin-top:6px">所有題目限制在此組，含上界 C。</div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:8px">
+          <button id="repeatBtn" class="btn">重播 (R)</button>
+          <button id="giveUpBtn" class="btn">看答案</button>
+          <button id="nextBtn" class="btn">下一題 (N)</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="row" style="justify-content:space-between;align-items:flex-end">
+          <div>
+            <div style="font-size:13px;color:#9ca3af">目前題目</div>
+            <div id="questionLabel" style="font-size:20px;font-weight:700">—</div>
+          </div>
+          <div class="score">
+            <div>✅ <span id="correctCount">0</span></div>
+            <div>❌ <span id="wrongCount">0</span></div>
+            <div>🎯 <span id="streak">0</span></div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <div id="answers" class="answers"></div>
+        </div>
+
+        <div class="kbd-wrap">
+          <div class="hint">可直接點擊鋼琴鍵作答（單音模式）</div>
+          <div id="piano" class="piano"></div>
+          <div id="solfege" class="solfege">唱名：—</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Notes / MIDI ----------
+    const PCN = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+    const SOLFEGE = ['Do','Di','Re','Ri','Mi','Fa','Fi','So','Si','La','Li','Ti'];
+    const MIDI_C1 = 24, MIDI_C7 = 96;
+    function midiToFreq(m){ return 440 * Math.pow(2,(m-69)/12); }
+    function midiToName(m){ return PCN[m%12] + (Math.floor(m/12)-1); }
+    // 黑鍵顯示升/降雙音名，例如 C#4/Db4
+    function midiBlackLabel(m){
+      const pc = m % 12;
+      const octave = Math.floor(m/12) - 1;
+      const sharp = PCN[pc] + octave;
+      const FLAT = {1:'Db',3:'Eb',6:'Gb',8:'Ab',10:'Bb'};
+      if (FLAT[pc]) return sharp + '\n' + FLAT[pc] + octave; // 兩行顯示，避免擠出鍵帽
+      return sharp;
+    }
+    function nameRange(cStart){ return midiToName(cStart) + '–' + midiToName(cStart+12); }
+    function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+    function shuffle(a){ const x=a.slice(); for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [x[i],x[j]]=[x[j],x[i]];} return x; }
+
+    // ---------- Audio ----------
+    let audioCtx, masterGain;
+    let __activeNodes = [];
+    function ensureAudio(){
+      if(!audioCtx){
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = Number(volumeEl.value || 0.25);
+        masterGain.connect(audioCtx.destination);
+      }
+      if(audioCtx.state==='suspended') audioCtx.resume();
+    }
+    function stopAllSounds(){
+      if (!__activeNodes.length) return;
+      __activeNodes.forEach(n=>{ try{ n.stop(0); }catch(_){} try{ n.disconnect(); }catch(_){} });
+      __activeNodes = [];
+    }
+    function playPianoTone(freq, dur=900, when=0){
+      ensureAudio();
+      const t0 = audioCtx.currentTime + when;
+      const t1 = t0 + dur/1000;
+      const releaseTail = 0.35; // 尾音延長（秒）
+
+      // Envelope (percussive)
+      const eg = audioCtx.createGain();
+      eg.gain.setValueAtTime(0.0001, t0);
+      eg.gain.exponentialRampToValueAtTime(1.0, t0 + 0.008);
+      // 主要音量衰減到較小值，保留尾音
+      eg.gain.exponentialRampToValueAtTime(0.02, t1);
+      // 尾音再緩慢淡出
+      eg.gain.exponentialRampToValueAtTime(0.0001, t1 + releaseTail);
+
+      // Gentle lowpass to soften highs
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(6000, freq * 12), t0);
+      lp.Q.value = 0.8;
+      eg.connect(lp).connect(masterGain);
+
+      const partials = [
+        { mult: 1.0, gain: 1.0, detune: -4 },
+        { mult: 2.0, gain: 0.28, detune: +3 },
+        { mult: 3.0, gain: 0.16, detune: -1 },
+      ];
+      partials.forEach(p => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * p.mult, t0);
+        try { osc.detune.setValueAtTime(p.detune, t0); } catch(_){ }
+        g.gain.setValueAtTime(p.gain, t0);
+        osc.connect(g).connect(eg);
+        osc.start(t0);
+        osc.stop(t1 + releaseTail + 0.01);
+        __activeNodes.push(osc);
+        osc.onended = () => {
+          try { osc.disconnect(); } catch(_){ }
+          __activeNodes = __activeNodes.filter(n => n !== osc);
+        };
+      });
+    }
+
+    function playTone(freq, dur=900, type='sine', fade=15, when=0){
+      if (type === 'piano') return playPianoTone(freq, dur, when);
+      ensureAudio();
+      const t0 = audioCtx.currentTime + when, t1 = t0 + dur/1000;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0+fade/1000);
+      g.gain.setValueAtTime(1, t1-fade/1000); g.gain.linearRampToValueAtTime(0.0001, t1);
+      o.connect(g).connect(masterGain);
+      o.start(t0);
+      o.stop(t1+0.02);
+      __activeNodes.push(o);
+      o.onended = () => {
+        try { o.disconnect(); } catch(_){ }
+        __activeNodes = __activeNodes.filter(n => n !== o);
+      };
+    }
+
+    // ---------- Elements ----------
+    const modeEl = document.getElementById('mode');
+    const waveEl = document.getElementById('wave');
+    const volumeEl = document.getElementById('volume');
+    const noteScopeEl = document.getElementById('noteScope');
+    const playBtn = document.getElementById('playBtn');
+    const repeatBtn = document.getElementById('repeatBtn');
+    const giveUpBtn = document.getElementById('giveUpBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const answersEl = document.getElementById('answers');
+    const questionLabel = document.getElementById('questionLabel');
+    const correctEl = document.getElementById('correctCount');
+    const wrongEl = document.getElementById('wrongCount');
+    const streakEl = document.getElementById('streak');
+    const pianoEl = document.getElementById('piano');
+    const solfegeEl = document.getElementById('solfege');
+    const prevGroupBtn = document.getElementById('prevGroup');
+    const nextGroupBtn = document.getElementById('nextGroup');
+    const groupLabelEl = document.getElementById('groupLabel');
+    const revealEl = document.getElementById('revealAfter');
+
+    // ---------- State ----------
+    const state = {
+      wave:'sine',
+      score:{correct:0,wrong:0,streak:0},
+      groupC:60, // C4
+      current:null,
+      noteScope:'all', // 'all' | 'white'
+      revealSeconds:10 // 5 | 10（單音模式用）
+    };
+    function currentLow(){ return state.groupC; }
+    function currentHigh(){ return state.groupC + 12; } // 含上界 C
+
+    // ---------- Piano ----------
+    function buildPiano(){
+      pianoEl.innerHTML = '';
+      const whiteWrap = document.createElement('div');
+      whiteWrap.className = 'white-keys';
+      const whiteSteps = [0,2,4,5,7,9,11,12]; // C D E F G A B C
+      const whiteMidis = whiteSteps.map(st => state.groupC + st);
+      whiteMidis.forEach(m => {
+        const wk = document.createElement('div');
+        wk.className = 'white-key';
+        wk.dataset.midi = String(m);
+        wk.addEventListener('mousedown', ()=>playKey(m));
+        wk.addEventListener('touchstart', (e)=>{e.preventDefault(); playKey(m);}, {passive:false});
+        const lbl = document.createElement('div');
+        lbl.className = 'key-label key-label--white';
+        lbl.textContent = midiToName(m);
+        wk.appendChild(lbl);
+        whiteWrap.appendChild(wk);
+      });
+      pianoEl.appendChild(whiteWrap);
+
+      const whiteWidth = 100 / whiteSteps.length; // 8
+      [
+        { st:1, afterWhiteIdx:0 }, // C#
+        { st:3, afterWhiteIdx:1 }, // D#
+        { st:6, afterWhiteIdx:3 }, // F#
+        { st:8, afterWhiteIdx:4 }, // G#
+        { st:10,afterWhiteIdx:5 }  // A#
+      ].forEach(b=>{
+        const m = state.groupC + b.st;
+        const left = (b.afterWhiteIdx+1)*whiteWidth;
+        const bk = document.createElement('div');
+        bk.className = 'black-key';
+        bk.dataset.midi = String(m);
+        bk.style.left = left + '%';
+        bk.style.width = (whiteWidth*0.6) + '%';
+        bk.addEventListener('mousedown', ()=>playKey(m));
+        bk.addEventListener('touchstart', (e)=>{e.preventDefault(); playKey(m);}, {passive:false});
+        const lbl = document.createElement('div');
+        lbl.className = 'key-label key-label--black';
+        lbl.textContent = midiBlackLabel(m);
+        bk.appendChild(lbl);
+        pianoEl.appendChild(bk);
+      });
+
+      groupLabelEl.textContent = nameRange(state.groupC);
+    }
+    function highlightKeys(midis, ms){
+      const set = new Set(midis.map(Number));
+      const nodes = pianoEl.querySelectorAll('[data-midi]');
+      nodes.forEach(n => { if(set.has(Number(n.dataset.midi))) n.classList.add('active'); });
+      setTimeout(()=>nodes.forEach(n=>n.classList.remove('active')), ms);
+    }
+    function solfegeTextForMidi(midi){
+      const pc = Number(midi) % 12;
+      const map = ['do','升do','re','升re','mi','fa','升fa','so','升so','la','降si','si'];
+      return map[pc];
+    }
+    function playKey(midi){
+      playTone(midiToFreq(midi), 900, state.wave);
+      highlightKeys([midi], 900);
+      solfegeEl.innerHTML = '唱名：<b>'+solfegeTextForMidi(midi)+'</b>';
+      // 單音模式：點鍵即作答（允許多次嘗試）
+if (state.current && state.current.type === 'note') {
+  submitAnswer(midi);
+}
+    }
+    // ---------- Questions ----------
+    function isBlackPC(pc){ return pc===1||pc===3||pc===6||pc===8||pc===10; }
+    function randomMidiInGroup(){
+      const low=currentLow(), high=currentHigh();
+      if (state.noteScope === 'white') {
+        const whites=[]; for(let m=low;m<=high;m++){ if(!isBlackPC(m%12)) whites.push(m); }
+        return whites[Math.floor(Math.random()*whites.length)];
+      }
+      return randInt(low, high);
+    }
+
+    // 單音：先播 3 次 C，再播題目音；播放時不亮鍵
+    function genNoteQuestion(){
+      const ans = randomMidiInGroup();
+      function play(){
+        const ref = currentLow();       // 該組 C
+        const refDur = 600, refGap = 0.15;
+        for (let i=0;i<3;i++){
+          const when = i*(refDur/1000 + refGap);
+          playTone(midiToFreq(ref), refDur, state.wave, 10, when);
+        }
+        const qWhen = 3*(refDur/1000 + refGap);
+        playTone(midiToFreq(ans), 1000, state.wave, 15, qWhen);
+        solfegeEl.innerHTML = '唱名：—';
+      }
+      return {
+        type:'note',
+        label:'單音：先聽 3 次 C 基準音，之後請在鋼琴上點選答案',
+        answerKey:ans,
+        options:[],
+        play
+      };
+    }
+
+    const INTERVALS = [
+      { st:1, label:'小二度' },{ st:2, label:'大二度' },{ st:3, label:'小三度' },{ st:4, label:'大三度' },
+      { st:5, label:'完全四度' },{ st:6, label:'三全音' },{ st:7, label:'完全五度' },{ st:8, label:'小六度' },
+      { st:9, label:'大六度' },{ st:10,label:'小七度' },{ st:11,label:'大七度' },{ st:12,label:'八度' },
+    ];
+    const TRIADS = [
+      { q:'maj', label:'大三和弦', steps:[0,4,7] },
+      { q:'min', label:'小三和弦', steps:[0,3,7] },
+      { q:'dim', label:'減三和弦', steps:[0,3,6] },
+      { q:'aug', label:'增三和弦', steps:[0,4,8] },
+    ];
+    const SEVENTHS = [
+      { q:'maj7', label:'大七和弦 (maj7)', steps:[0,4,7,11] },
+      { q:'7',    label:'屬七和弦 (7)',     steps:[0,4,7,10] },
+      { q:'min7', label:'小七和弦 (min7)',  steps:[0,3,7,10] },
+      { q:'m7b5', label:'半減七 (m7♭5)',    steps:[0,3,6,10] },
+      { q:'dim7', label:'減七 (dim7)',       steps:[0,3,6,9]  },
+    ];
+
+    function genInterval(kind){
+      const intv = shuffle(INTERVALS)[0];
+      const low=currentLow(), high=currentHigh();
+      let base;
+      if(kind==='up') base = randInt(low, Math.max(low, high-intv.st));
+      else if(kind==='down') base = randInt(Math.min(high, low+intv.st), high);
+      else base = randInt(low, Math.max(low, high-intv.st));
+      const other = (kind==='down') ? base-intv.st : base+intv.st;
+
+      const label = kind==='up'?'請辨識音程（上行）':kind==='down'?'請辨識音程（下行）':'請辨識音程（和聲/同時）';
+      const answerKey = String(intv.st);
+      const opts = shuffle(INTERVALS).slice(0,6).map(i=>({key:String(i.st), text:i.label}));
+      if(!opts.find(o=>o.key===answerKey)) opts[0]={key:answerKey, text:intv.label};
+      const options = shuffle(opts);
+
+      function play(){
+        const bf=midiToFreq(base), of=midiToFreq(other);
+        if(kind==='up'){
+          playTone(bf,800,state.wave,15,0);
+          playTone(of,1000,state.wave,15,0.92);
+          highlightKeys([base],800); setTimeout(()=>highlightKeys([other],1000),920);
+        }else if(kind==='down'){
+          playTone(bf,800,state.wave,15,0);          // 高音
+          playTone(of,1000,state.wave,15,0.92);      // 低音
+          highlightKeys([base],800); setTimeout(()=>highlightKeys([other],1000),920);
+        }else{
+          playTone(bf,1100,state.wave,15,0);
+          playTone(of,1100,state.wave,15,0);
+          highlightKeys([base,other],1100);
+        }
+      }
+      return { type:'interval_'+kind, label, answerKey, options, play };
+    }
+    function chooseRoot(steps){
+      const low=currentLow(), high=currentHigh();
+      return randInt(low, Math.max(low, high - Math.max(...steps)));
+    }
+    function genTriad(){ const t=shuffle(TRIADS)[0]; const r=chooseRoot(t.steps); const tones=t.steps.map(s=>r+s); const freqs=tones.map(midiToFreq);
+      const options = shuffle(TRIADS).map(x=>({key:x.q, text:x.label}));
+      function play(){ freqs.forEach(f=>playTone(f,1100,state.wave,15,0)); highlightKeys(tones,1100); }
+      return { type:'triad', label:'請辨識和弦（三和弦）', answerKey:t.q, options, play };
+    }
+    function genSeventh(){ const s=shuffle(SEVENTHS)[0]; const r=chooseRoot(s.steps); const tones=s.steps.map(x=>r+x); const freqs=tones.map(midiToFreq);
+      const options = shuffle(SEVENTHS).map(x=>({key:x.q, text:x.label}));
+      function play(){ freqs.forEach(f=>playTone(f,1200,state.wave,15,0)); highlightKeys(tones,1200); }
+      return { type:'seventh', label:'請辨識和弦（七和弦）', answerKey:s.q, options, play };
+    }
+
+    // ---------- Flow ----------
+    function renderAnswers(q){
+      answersEl.innerHTML='';
+      if (q.type === 'note') {
+        const tip = document.createElement('div');
+        tip.className = 'hint';
+        tip.textContent = '請直接在下方鋼琴上點選你聽到的音高';
+        answersEl.appendChild(tip);
+        return;
+      }
+      q.options.forEach(opt=>{
+        const b=document.createElement('button');
+        b.className='answer-btn';
+        b.textContent=opt.text;
+        b.addEventListener('click',()=>submitAnswer(opt.key));
+        answersEl.appendChild(b);
+      });
+    }
+    // ---------- Auto reveal (單音) ----------
+    let __revealTimerId = null;
+    function speakText(text, onEnd){
+      try {
+        const u = new SpeechSynthesisUtterance(String(text));
+        u.lang = 'en-US';
+        if (typeof onEnd === 'function') {
+          u.onend = () => { try { onEnd(); } catch(_) {} };
+        }
+        speechSynthesis.cancel();
+        speechSynthesis.speak(u);
+      } catch(_) {}
+    }
+    function englishNoteNameForMidi(midi){
+      const pc = Number(midi) % 12;
+      const FLAT_MAP = {1:'Db',3:'Eb',6:'Gb',8:'Ab',10:'Bb'};
+      const sharpName = PCN[pc];
+      let text = sharpName.replace('#', '-Sharp');
+      if(FLAT_MAP[pc]){
+        const flatName = FLAT_MAP[pc];
+        text += ', ' + flatName.replace('b', '-flat');
+      }
+      return text;
+    }
+    function clearRevealTimer(){
+      if(__revealTimerId){ clearTimeout(__revealTimerId); __revealTimerId=null; }
+    }
+    function scheduleReveal(){
+      clearRevealTimer();
+      if(!state.current || state.current.type !== 'note') return;
+      const sec = Number(state.revealSeconds||0);
+      if(!sec || Number.isNaN(sec)) return;
+      __revealTimerId = setTimeout(()=>{
+        if(!state.current || state.current.__answered) return;
+        const ansMidi = Number(state.current.answerKey);
+        const sol = solfegeTextForMidi(ansMidi);
+        solfegeEl.innerHTML = '唱名：<b>'+sol+'</b>';
+        const engName = englishNoteNameForMidi(ansMidi);
+        speakText(engName, () => {
+          // 語音播畢後，稍等再出下一題，避免干擾
+          setTimeout(()=>{ newQuestion(); }, 600);
+        });
+        highlightKeys([ansMidi], 900);
+      }, sec * 1000);
+    }
+    function setQuestion(q){
+      state.current=q;
+      state.current.__answered=false;
+      state.current.__countedWrong=false; // 單音模式：本題錯誤只計一次
+      questionLabel.textContent=q.label;
+      renderAnswers(q);
+      solfegeEl.innerHTML='唱名：—';
+      clearRevealTimer();
+    }
+    function newQuestion(){
+      // 強制停止上一題尚未結束的聲音，避免音頻相撞
+      stopAllSounds();
+      let q;
+      const m=modeEl.value;
+      if(m==='note') q=genNoteQuestion();
+      else if(m==='interval_up') q=genInterval('up');
+      else if(m==='interval_down') q=genInterval('down');
+      else if(m==='interval_harm') q=genInterval('harm');
+      else if(m==='triad') q=genTriad();
+      else q=genSeventh();
+      setQuestion(q);
+      q.play();
+      if(q.type==='note') scheduleReveal();
+    }
+
+    function submitAnswer(chosen){
+      const q=state.current; if(!q) return;
+      clearRevealTimer();
+      let ok=false;
+      if(q.type==='note'){ ok=Number(chosen)===Number(q.answerKey); }
+      else { ok=String(chosen)===String(q.answerKey); }
+      q.__answered = true;
+
+      if (ok) {
+        state.score.correct++;
+        state.score.streak++;
+      } else {
+        // 單音模式：同一題錯誤只計一次
+        if (q.type !== 'note' || !q.__countedWrong) {
+          state.score.wrong++;
+          if (q.type === 'note') q.__countedWrong = true;
+        }
+        state.score.streak = 0;
+      }
+      correctEl.textContent=state.score.correct; wrongEl.textContent=state.score.wrong; streakEl.textContent=state.score.streak;
+
+      // 單音模式：答對自動下一題
+      if (q.type==='note' && ok) { setTimeout(()=>newQuestion(), 500); }
+    }
+
+    // ---------- Group switch ----------
+    function setGroup(cMidi){
+      state.groupC = Math.max(MIDI_C1, Math.min(MIDI_C7, cMidi));
+      buildPiano();
+      localStorage.setItem('ear_groupC', String(state.groupC));
+      newQuestion(); // 即時出題
+    }
+
+    // ---------- Events ----------
+    modeEl.addEventListener('change', newQuestion);
+    waveEl.addEventListener('change', ()=>state.wave=waveEl.value);
+    volumeEl.addEventListener('input', ()=>{ ensureAudio(); masterGain.gain.setTargetAtTime(Number(volumeEl.value), audioCtx.currentTime, 0.01); });
+    noteScopeEl.addEventListener('change', ()=>{ state.noteScope = noteScopeEl.value; if (modeEl.value==='note') newQuestion(); });
+    revealEl.addEventListener('change', ()=>{ state.revealSeconds = Number(revealEl.value); localStorage.setItem('ear_revealSeconds', String(state.revealSeconds)); if (modeEl.value==='note' && state.current) scheduleReveal(); });
+    playBtn.addEventListener('click', ()=>{ if(!state.current) newQuestion(); else { stopAllSounds(); state.current.play(); if(state.current.type==='note') scheduleReveal(); } });
+    repeatBtn.addEventListener('click', ()=>{ if(state.current) { stopAllSounds(); state.current.play(); if(state.current.type==='note') scheduleReveal(); } });
+    giveUpBtn.addEventListener('click', ()=>{ if(state.current){ clearRevealTimer(); submitAnswer(state.current.answerKey); } });
+    nextBtn.addEventListener('click', newQuestion);
+    prevGroupBtn.addEventListener('click', ()=>setGroup(state.groupC-12));
+    nextGroupBtn.addEventListener('click', ()=>setGroup(state.groupC+12));
+    document.addEventListener('keydown', (e)=>{
+      if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+      if(e.code==='Space'){ e.preventDefault(); if(!state.current) newQuestion(); else { state.current.play(); if(state.current.type==='note') scheduleReveal(); } }
+      if(e.key.toLowerCase()==='r'){ e.preventDefault(); if(state.current){ state.current.play(); if(state.current.type==='note') scheduleReveal(); } }
+      if(e.key.toLowerCase()==='n'){ e.preventDefault(); newQuestion(); }
+      if(e.key==='ArrowLeft'){ e.preventDefault(); setGroup(state.groupC-12); }
+      if(e.key==='ArrowRight'){ e.preventDefault(); setGroup(state.groupC+12); }
+    });
+
+    // ---------- Init ----------
+    (function init(){
+      const saved = Number(localStorage.getItem('ear_groupC'));
+      if(!Number.isNaN(saved)) state.groupC = saved;
+      const savedReveal = Number(localStorage.getItem('ear_revealSeconds'));
+      if(!Number.isNaN(savedReveal) && [5,10].includes(savedReveal)) state.revealSeconds = savedReveal;
+      buildPiano();
+      groupLabelEl.textContent = nameRange(state.groupC);
+      // 同步下拉。
+      revealEl.value = String(state.revealSeconds);
+    })();
+  </script>
+</body>
+</html>
